@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ôn Tập Toán - Trần Khánh Linh</title>
+    
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tải Google Fonts siêu thân thiện -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Các hiệu ứng Animation tùy chỉnh -->
+    <style>
+        body {
+            font-family: 'Nunito', 'Quicksand', 'Baloo 2', sans-serif;
+        }
+        @keyframes bounce-short {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5%); }
+        }
+        @keyframes gift-pop {
+            0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+            40% { transform: scale(1.4) rotate(15deg); opacity: 1; }
+            60% { transform: scale(1.1) rotate(-5deg); }
+            100% { transform: scale(1.2) rotate(0deg); }
+        }
+        @keyframes star-explode {
+            0% { transform: translate(0, 0) scale(0) rotate(0deg); opacity: 1; }
+            30% { opacity: 1; transform: translate(calc(var(--tx) * 0.5), calc(var(--ty) * 0.5)) scale(1.2) rotate(90deg); }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0.5) rotate(180deg); opacity: 0; }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px) rotate(-10deg); }
+            75% { transform: translateX(5px) rotate(10deg); }
+        }
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(5deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+        .animate-bounce-short { animation: bounce-short 0.5s ease-in-out; }
+        .animate-gift-pop { animation: gift-pop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .animate-star-explode { animation: star-explode 0.8s ease-out forwards; }
+        .animate-shake { animation: shake 0.4s ease-in-out; }
+        .animate-wiggle { animation: wiggle 1s ease-in-out infinite; }
+        .animate-float { animation: float 5s ease-in-out infinite; }
+        .animate-float-delayed { animation: float 5s ease-in-out 2.5s infinite; }
+        
+        /* Ẩn nút tăng/giảm của input type number */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-fuchsia-100 via-pink-50 to-purple-100 pb-16 text-gray-800 overflow-x-hidden relative">
+    
+    <!-- Hình nền trang trí ngộ nghĩnh đáng yêu -->
+    <div class="fixed top-10 left-10 text-6xl opacity-40 animate-float pointer-events-none z-0">🦄</div>
+    <div class="fixed bottom-20 right-10 text-5xl opacity-50 animate-float-delayed pointer-events-none z-0">🌸</div>
+    <div class="fixed top-1/4 right-20 text-4xl opacity-40 animate-float pointer-events-none z-0">🎀</div>
+    <div class="fixed bottom-1/3 left-10 text-5xl opacity-50 animate-float-delayed pointer-events-none z-0">🧚‍♀️</div>
+    <div class="fixed top-1/2 left-1/4 text-3xl opacity-30 animate-float pointer-events-none z-0">✨</div>
+    <div class="fixed top-2/3 right-1/4 text-4xl opacity-40 animate-float-delayed pointer-events-none z-0">🦋</div>
+
+    <!-- Vùng chứa toàn bộ ứng dụng -->
+    <div id="app" class="relative z-10"></div>
+
+    <script>
+        // --- CẤU HÌNH CÁC CHỦ ĐỀ ---
+        const TOPICS = [
+            { id: 'compare10', title: 'So sánh lớn, nhỏ (< 10)', instruction: 'Chọn dấu >, < hoặc = phù hợp', icon: '🎀', color: 'bg-fuchsia-500', shadow: 'shadow-fuchsia-600/50' },
+            { id: 'add5', title: 'Phép cộng (phạm vi 5)', instruction: 'Điền kết quả phép tính vào ô trống', icon: '🍓', color: 'bg-pink-500', shadow: 'shadow-pink-600/50' },
+            { id: 'add10', title: 'Phép cộng (phạm vi 10)', instruction: 'Điền kết quả phép tính vào ô trống', icon: '🦄', color: 'bg-purple-500', shadow: 'shadow-purple-600/50' },
+            { id: 'sub5', title: 'Phép trừ (phạm vi 5)', instruction: 'Điền kết quả phép tính vào ô trống', icon: '🦋', color: 'bg-rose-400', shadow: 'shadow-rose-500/50' },
+        ];
+
+        // --- TRẠNG THÁI ỨNG DỤNG ---
+        let currentTopic = null;
+        let questions = [];
+        let answers = {};
+        let interacted = {};
+        let isSubmitted = false;
+        let score = { correct: 0, total: 30 };
+        let audioCtx = null;
+
+        // --- HÀM TẠO CÂU HỎI NGẪU NHIÊN ---
+        function generateQuestions(topicId) {
+            const qs = [];
+            for (let i = 0; i < 30; i++) {
+                let a, b, textBefore, textAfter, answer;
+
+                if (topicId === 'compare10') {
+                    a = Math.floor(Math.random() * 11);
+                    b = Math.floor(Math.random() * 11); 
+                    textBefore = `${a}`;
+                    textAfter = `${b}`;
+                    answer = a > b ? '>' : (a < b ? '<' : '=');
+                } 
+                else if (topicId === 'add5') {
+                    a = Math.floor(Math.random() * 6);
+                    b = Math.floor(Math.random() * (6 - a));
+                    textBefore = `${a} + ${b} =`;
+                    textAfter = ``;
+                    answer = (a + b).toString();
+                } 
+                else if (topicId === 'add10') {
+                    a = Math.floor(Math.random() * 11);
+                    b = Math.floor(Math.random() * (11 - a));
+                    textBefore = `${a} + ${b} =`;
+                    textAfter = ``;
+                    answer = (a + b).toString();
+                } 
+                else if (topicId === 'sub5') {
+                    a = Math.floor(Math.random() * 6);
+                    b = Math.floor(Math.random() * (a + 1));
+                    textBefore = `${a} - ${b} =`;
+                    textAfter = ``;
+                    answer = (a - b).toString();
+                }
+                qs.push({ id: i, textBefore, textAfter, answer });
+            }
+            return qs;
+        }
+
+        // --- HỆ THỐNG ÂM THANH ---
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            try {
+                if (!audioCtx) return;
+                const ctx = audioCtx;
+                const now = ctx.currentTime;
+                
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'correct') {
+                    const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98]; // C5, E5, G5, C6, E6, G6
+                    notes.forEach((freq, i) => {
+                        const o = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        o.connect(g);
+                        g.connect(ctx.destination);
+                        o.type = 'sine';
+                        o.frequency.value = freq;
+                        g.gain.setValueAtTime(0, now + i * 0.04);
+                        g.gain.linearRampToValueAtTime(0.15, now + i * 0.04 + 0.02);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.04 + 0.4);
+                        o.start(now + i * 0.04);
+                        o.stop(now + i * 0.04 + 0.4);
+                    });
+                } else if (type === 'wrong') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(0.1, now + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'win') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.1);
+                    osc.frequency.setValueAtTime(783.99, now + 0.2);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.3);
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(0.3, now + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                } else if (type === 'lose') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(250, now);
+                    osc.frequency.linearRampToValueAtTime(100, now + 0.6);
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(0.3, now + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                }
+            } catch (e) {
+                console.log("Audio play failed", e);
+            }
+        }
+
+        // --- CÁC HÀM XỬ LÝ SỰ KIỆN ---
+        function startQuiz(topicId) {
+            initAudio();
+            currentTopic = TOPICS.find(t => t.id === topicId);
+            questions = generateQuestions(topicId);
+            answers = {};
+            interacted = {};
+            isSubmitted = false;
+            renderQuiz();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function goHome() {
+            currentTopic = null;
+            questions = [];
+            renderHome();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Khi học sinh bắt đầu gõ
+        function handleInput(qId, value) {
+            if (isSubmitted) return;
+            answers[qId] = value;
+            interacted[qId] = false;
+            updateCardUI(qId);
+        }
+
+        // Khi học sinh nhấp ra ngoài ô Input
+        function handleBlur(qId, value) {
+            if (isSubmitted) return;
+            const val = value ? value.toString().trim() : '';
+            if (val === '') return; 
+            
+            const q = questions.find(x => x.id === qId);
+            const isCorrect = val === q.answer;
+            
+            playSound(isCorrect ? 'correct' : 'wrong');
+            interacted[qId] = true;
+            updateCardUI(qId);
+        }
+
+        // Khi học sinh bấm các dấu >, <, =
+        const SIGN_MAP = { 'lt': '<', 'eq': '=', 'gt': '>' };
+        function handleSignClick(qId, signCode) {
+            if (isSubmitted) return;
+            const sign = SIGN_MAP[signCode];
+            answers[qId] = sign;
+            
+            const q = questions.find(x => x.id === qId);
+            const isCorrect = sign === q.answer;
+            
+            playSound(isCorrect ? 'correct' : 'wrong');
+            interacted[qId] = true;
+            updateCardUI(qId);
+        }
+
+        function submitQuiz() {
+            let correctCount = 0;
+            questions.forEach(q => {
+                const userAnswer = answers[q.id] ? answers[q.id].toString().trim() : '';
+                if (userAnswer === q.answer) correctCount++;
+            });
+            
+            score = { correct: correctCount, total: questions.length };
+            isSubmitted = true;
+            
+            if (correctCount >= 15) playSound('win');
+            else playSound('lose');
+
+            // Hiển thị khung kết quả
+            const banner = document.getElementById('result-banner');
+            banner.classList.remove('hidden');
+            banner.className = `p-8 rounded-3xl mb-8 text-center text-white shadow-xl transform transition-all animate-bounce-short ${score.correct >= 25 ? 'bg-gradient-to-r from-fuchsia-500 to-pink-500' : score.correct >= 15 ? 'bg-gradient-to-r from-purple-400 to-fuchsia-400' : 'bg-rose-400'}`;
+            
+            const title = score.correct === score.total ? '👑 Công chúa Khánh Linh Xuất Sắc! 👑' : 
+                          score.correct >= 20 ? '🌟 Khánh Linh Rất Giỏi! 🌟' : 
+                          '💪 Khánh Linh cố gắng thêm chút nữa nhé! 💖';
+            
+            document.getElementById('result-title').innerText = title;
+            document.getElementById('result-score').innerText = `${score.correct} / ${score.total}`;
+            
+            // Ẩn nút nộp bài
+            document.getElementById('submit-btn-container').classList.add('hidden');
+            
+            // Cập nhật lại toàn bộ UI các câu hỏi
+            questions.forEach(q => updateCardUI(q.id));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- CẬP NHẬT GIAO DIỆN TỪNG CÂU HỎI (DOM MANIPULATION) ---
+        function updateCardUI(qId) {
+            const q = questions.find(x => x.id === qId);
+            const card = document.getElementById(`card-${qId}`);
+            const feedback = document.getElementById(`feedback-${qId}`);
+            const answerDiv = document.getElementById(`answer-${qId}`);
+            
+            const userAnswer = (answers[qId] !== undefined ? answers[qId] : '').toString().trim();
+            const isCorrect = userAnswer === q.answer;
+            const hasInteracted = interacted[qId];
+            const showFeedback = isSubmitted || hasInteracted;
+
+            // 1. Cập nhật viền thẻ bài
+            let cardClass = "relative flex flex-col items-center justify-center py-8 px-4 rounded-3xl shadow-sm border-2 transition-all duration-300 ";
+            if (showFeedback) {
+                cardClass += isCorrect ? 'bg-green-50 border-green-300 shadow-green-100/50' : 'bg-red-50 border-red-300 shadow-red-100/50';
+            } else {
+                cardClass += 'bg-white/90 backdrop-blur-sm border-fuchsia-100 hover:border-fuchsia-300 hover:shadow-md';
+            }
+            card.className = cardClass;
+
+            // 2. Cập nhật Icon phản hồi
+            if (showFeedback) {
+                if (isCorrect) {
+                    // Tránh chạy lại animation nếu đã có sẵn
+                    if (!feedback.innerHTML.includes('🎁')) {
+                        let starsHtml = '';
+                        for(let i=0; i<16; i++) {
+                            const angle = (i * 22.5) * (Math.PI / 180);
+                            const distance = 50 + Math.random() * 40;
+                            const tx = Math.cos(angle) * distance;
+                            const ty = Math.sin(angle) * distance;
+                            starsHtml += `<div class="absolute text-2xl animate-star-explode" style="--tx: ${tx}px; --ty: ${ty}px; animation-delay: ${Math.random() * 0.3}s">${i%2===0 ? '🌟' : '✨'}</div>`;
+                        }
+                        feedback.innerHTML = `<div class="absolute animate-gift-pop text-5xl drop-shadow-md z-20">🎁</div>${starsHtml}`;
+                    }
+                } else {
+                    if (!feedback.innerHTML.includes('😢')) {
+                        feedback.innerHTML = `<div class="animate-shake text-4xl mt-4 mr-6">😢</div>`;
+                    }
+                }
+            } else {
+                feedback.innerHTML = ''; // Ẩn nếu đang nhập lại
+            }
+
+            // 3. Cập nhật nút bấm hoặc ô nhập
+            if (currentTopic.id === 'compare10') {
+                const signsInfo = [{ code: 'lt', s: '<' }, { code: 'eq', s: '=' }, { code: 'gt', s: '>' }];
+                signsInfo.forEach(si => {
+                    const btn = document.getElementById(`btn-${qId}-${si.code}`);
+                    if (!btn) return;
+                    
+                    const isSelected = userAnswer === si.s;
+                    const isRightSign = si.s === q.answer;
+                    
+                    let btnStyle = "w-12 h-12 rounded-xl text-2xl font-black transition-all flex items-center justify-center outline-none ";
+                    
+                    if (showFeedback) {
+                        if (isSelected && isRightSign) btnStyle += "bg-green-500 text-white border-green-600 scale-110 shadow-lg border-2";
+                        else if (isSelected && !isRightSign) btnStyle += "bg-red-500 text-white border-red-600 opacity-80 line-through border-2";
+                        else btnStyle += "bg-gray-100 text-gray-300 border-gray-200 opacity-40 border-2";
+                    } else if (isSelected) {
+                        btnStyle += "bg-fuchsia-500 text-white border-fuchsia-700 shadow-inner scale-110 border-b-4";
+                    } else {
+                        btnStyle += "bg-fuchsia-50 text-fuchsia-500 hover:bg-fuchsia-100 border-b-4 border-fuchsia-200 active:translate-y-1 active:border-b-0";
+                    }
+                    
+                    btn.className = btnStyle;
+                    if (isSubmitted) btn.disabled = true;
+                });
+            } else {
+                const input = document.getElementById(`input-${qId}`);
+                if (input) {
+                    let inputClass = "w-20 h-16 text-center text-3xl font-black rounded-2xl outline-none transition-all ";
+                    if (isSubmitted) {
+                        inputClass += "bg-transparent text-gray-900 border-none ";
+                    } else {
+                        inputClass += "bg-white border-b-4 border-fuchsia-200 focus:bg-fuchsia-50 focus:border-fuchsia-500 focus:shadow-inner text-fuchsia-900 ";
+                    }
+                    
+                    if (!isCorrect && showFeedback) inputClass += "text-red-500 line-through decoration-4 ";
+                    if (isCorrect && showFeedback) inputClass += "text-green-500 ";
+                    
+                    input.className = inputClass;
+                    if (isSubmitted) input.disabled = true;
+                }
+            }
+
+            // 4. Hiển thị đáp án nếu làm sai sau khi nộp
+            if (!isCorrect && isSubmitted) {
+                answerDiv.innerHTML = `Đáp án: ${q.answer}`;
+                answerDiv.classList.remove('hidden');
+            } else {
+                answerDiv.classList.add('hidden');
+            }
+        }
+
+        // --- CÁC HÀM RENDER HTML CHÍNH ---
+        function renderHome() {
+            let topicsHtml = TOPICS.map(topic => `
+                <button onclick="startQuiz('${topic.id}')" class="${topic.color} ${topic.shadow} text-white rounded-3xl p-8 flex items-center shadow-lg transform transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:scale-[1.02] active:scale-95 group text-left w-full border-none outline-none">
+                    <div class="text-6xl mr-6 bg-white/30 p-4 rounded-3xl group-hover:rotate-12 transition-transform shadow-inner">
+                        ${topic.icon}
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-black mb-1 line-clamp-2 drop-shadow-sm">${topic.title}</h2>
+                        <p class="text-white/90 font-semibold text-lg">30 câu hỏi</p>
+                    </div>
+                    <div class="ml-auto text-3xl opacity-0 group-hover:opacity-100 transition-opacity animate-pulse">✨</div>
+                </button>
+            `).join('');
+
+            document.getElementById('app').innerHTML = `
+                <div class="max-w-4xl mx-auto pt-12 px-4 text-center">
+                    <div class="bg-white/80 backdrop-blur-md rounded-full px-8 py-3 inline-block mb-8 border-4 border-fuchsia-300 shadow-md animate-bounce-short">
+                        <span class="text-2xl font-black text-fuchsia-600 drop-shadow-sm">🎀 Học sinh: Trần Khánh Linh 🎀</span>
+                    </div>
+                    <div class="mb-12">
+                        <h1 class="text-5xl font-black text-fuchsia-800 mb-4 tracking-tight drop-shadow-md animate-bounce-short">
+                            🏰 Vương Quốc Toán Học 🦄
+                        </h1>
+                        <p class="text-xl font-bold text-purple-600">
+                            Công chúa Khánh Linh ơi, hãy chọn một thử thách nhé! ✨
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
+                        ${topicsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderQuiz() {
+            let html = `
+                <div class="max-w-5xl mx-auto pt-8 px-4">
+                    <!-- Header Bar -->
+                    <div class="flex flex-col md:flex-row items-center justify-between bg-white/90 backdrop-blur-sm rounded-3xl p-6 shadow-lg mb-8 border-b-4 border-fuchsia-200">
+                        <div class="flex flex-col items-start mb-4 md:mb-0">
+                            <div class="text-lg font-bold text-fuchsia-600 mb-2 bg-fuchsia-100 px-4 py-1 rounded-full border border-fuchsia-200">
+                                🎀 Trần Khánh Linh
+                            </div>
+                            <div class="flex items-center">
+                                <span class="text-5xl mr-4 animate-wiggle drop-shadow-md">${currentTopic.icon}</span>
+                                <div>
+                                    <h2 class="text-2xl font-black text-fuchsia-900">${currentTopic.title}</h2>
+                                    <p class="text-purple-500 font-bold">${currentTopic.instruction}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="goHome()" class="px-6 py-3 bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-800 font-black rounded-2xl transition-colors w-full md:w-auto outline-none border-b-4 border-fuchsia-300 active:border-b-0 active:translate-y-1 shadow-sm">
+                            ⬅️ Trở về
+                        </button>
+                    </div>
+
+                    <!-- Result Banner (Hidden initially) -->
+                    <div id="result-banner" class="hidden">
+                        <h3 id="result-title" class="text-4xl font-black mb-2"></h3>
+                        <p class="text-2xl font-bold">Điểm của con: <span id="result-score" class="text-5xl ml-2 bg-white/20 px-4 py-2 rounded-2xl"></span></p>
+                        <div class="mt-8 flex justify-center gap-4">
+                            <button onclick="startQuiz('${currentTopic.id}')" class="px-8 py-4 bg-white text-gray-900 font-black rounded-2xl hover:bg-gray-100 shadow-md hover:-translate-y-1 transition-transform outline-none border-none">
+                                🔄 Làm lại
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Questions Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            `;
+
+            questions.forEach((q, index) => {
+                html += `
+                    <div id="card-${q.id}" class="relative flex flex-col items-center justify-center py-8 px-4 rounded-3xl shadow-sm border-2 transition-all duration-300 bg-white/90 backdrop-blur-sm border-fuchsia-100 hover:border-fuchsia-300 hover:shadow-md">
+                        <div class="absolute top-2 left-3 text-xs font-bold text-fuchsia-400 bg-fuchsia-50 px-2 py-1 rounded-lg">Câu ${index + 1}</div>
+                        
+                        <!-- Feedback Icons Container -->
+                        <div id="feedback-${q.id}" class="absolute top-0 right-0 w-16 h-16 pointer-events-none flex items-center justify-center z-10 translate-x-2 -translate-y-2"></div>
+                        
+                        <!-- Main Content -->
+                        <div class="flex items-center text-4xl font-black text-gray-700 w-full justify-center">
+                `;
+
+                if (currentTopic.id === 'compare10') {
+                    html += `
+                            <div class="flex items-center w-full justify-between px-2">
+                                <span class="w-10 text-center">${q.textBefore}</span>
+                                <div class="flex gap-2 mx-2">
+                                    <button id="btn-${q.id}-lt" onclick="handleSignClick(${q.id}, 'lt')" class="w-12 h-12 rounded-xl text-2xl font-black transition-all flex items-center justify-center bg-gray-100 text-gray-500 hover:bg-gray-200 border-b-4 border-gray-300 active:translate-y-1 active:border-b-0 outline-none">&lt;</button>
+                                    <button id="btn-${q.id}-eq" onclick="handleSignClick(${q.id}, 'eq')" class="w-12 h-12 rounded-xl text-2xl font-black transition-all flex items-center justify-center bg-gray-100 text-gray-500 hover:bg-gray-200 border-b-4 border-gray-300 active:translate-y-1 active:border-b-0 outline-none">=</button>
+                                    <button id="btn-${q.id}-gt" onclick="handleSignClick(${q.id}, 'gt')" class="w-12 h-12 rounded-xl text-2xl font-black transition-all flex items-center justify-center bg-gray-100 text-gray-500 hover:bg-gray-200 border-b-4 border-gray-300 active:translate-y-1 active:border-b-0 outline-none">&gt;</button>
+                                </div>
+                                <span class="w-10 text-center">${q.textAfter}</span>
+                            </div>
+                    `;
+                } else {
+                    html += `
+                            <span class="mr-3">${q.textBefore}</span>
+                            <div class="relative">
+                                <input id="input-${q.id}" type="number" oninput="handleInput(${q.id}, this.value)" onblur="handleBlur(${q.id}, this.value)" class="w-20 h-16 text-center text-3xl font-black rounded-2xl outline-none transition-all bg-gray-100 border-b-4 border-gray-300 focus:bg-white focus:border-blue-500 focus:shadow-inner" />
+                            </div>
+                            ${q.textAfter ? `<span class="ml-3">${q.textAfter}</span>` : ''}
+                    `;
+                }
+
+                html += `
+                        </div>
+                        
+                        <!-- Answer Banner -->
+                        <div id="answer-${q.id}" class="hidden absolute -bottom-4 bg-red-100 border-2 border-red-300 text-red-700 px-4 py-1 rounded-full text-sm font-bold shadow-sm animate-bounce-short"></div>
+                    </div>
+                `;
+            });
+
+            html += `
+                    </div>
+                    
+                    <!-- Submit Button -->
+                    <div id="submit-btn-container" class="mt-12 text-center">
+                        <button onclick="submitQuiz()" class="bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:from-fuchsia-400 hover:to-pink-400 text-white text-2xl md:text-3xl font-black px-8 md:px-16 py-6 rounded-[2rem] shadow-[0_8px_0_#9d174d] hover:shadow-[0_4px_0_#9d174d] hover:translate-y-1 transition-all active:shadow-none active:translate-y-2 group outline-none border-none">
+                            Nộp Bài Ngay! <span class="inline-block group-hover:animate-wiggle text-4xl ml-2">💖</span>
+                            <div class="text-sm font-bold mt-2 text-fuchsia-100 opacity-90 drop-shadow-sm">(Chưa làm xong vẫn nộp được nhé)</div>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('app').innerHTML = html;
+        }
+
+        // Bắt đầu hiển thị màn hình chính
+        renderHome();
+    </script>
+</body>
+</html>
